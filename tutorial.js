@@ -1,7 +1,8 @@
 // tutorial.js — 強制しないチュートリアル
 //  ① 場面ごとのヒント: 初めてその場面になったときだけ、小さな吹き出しを1つ出す（タップで消える）
-//  ② ❓ボタン: いつでも「あそびかた」を見られる
-// 使い方: ゲーム側から  window.Tutorial && Tutorial.show("firstWrong");  のように呼ぶ
+//  ② あそびかた: スタートメニューの「❓ あそびかた」から、いつでも見られる
+// script.js は1文字も変えません。companion.js と同じように、script.js の関数を「ひとまわり大きく」して動きます。
+// index.html では、companion.js の「あと」に読み込みます。
 (function () {
   "use strict";
 
@@ -10,18 +11,19 @@
   // ---------- ヒントの文章（ここを書き換えればOK） ----------
   var HINTS = {
     firstQuestion: "選んで答えよう。答えたら、上にスワイプで次の問題へ ☝️",
-    firstWrong: "間違えた問題は、あとで復習に出てくるよ 📝",
-    firstBoss: "正解するとボスのHPが減るよ。倒すと経験値がもらえる！ 👾",
-    firstChest: "宝箱から相棒が出るよ。育てて、仲間を集めよう 🐾"
+    firstWrong: "間違えた問題は記録されて、メニューの「間違いの復習」で復習できるよ 📝",
+    firstBoss: "正解するたびに、ボスのHPが減るよ。全問正解で撃破！ 👾",
+    firstChest: "左下の🎁をタップすると、宝箱が開くよ。相棒が出てくるかも 🐾"
   };
 
   // ---------- 「あそびかた」のスライド（ここを書き換えればOK） ----------
   var SLIDES = [
     { icon: "🧠", title: "答えて、スワイプ", text: "3つの中から答えを選ぶと、解説が出ます。そのあと上にスワイプすると、次の問題へ進みます。" },
-    { icon: "👾", title: "ボスを倒そう", text: "正解するとボスのHPが減ります。倒すと経験値がもらえて、レベルが上がります。" },
-    { icon: "🔥", title: "毎日の目標と連続日数", text: "今日の目標を達成すると、連続日数がのびます。週間クエストを達成すると、おやすみ券がもらえます。" },
-    { icon: "📝", title: "間違えたら復習", text: "間違えた問題は記録されて、あとで復習に出てきます。復習で正解すると、記録から外れます。" },
-    { icon: "🐾", title: "相棒と宝箱", text: "宝箱から相棒が出ます。相棒は育てることができて、レベルが上がります。" }
+    { icon: "👾", title: "ボスを倒そう", text: "勉強をつづけると、ボスが現れます。記録した問題から最大10問、全問正解で撃破！ ボスは1日3体までです。" },
+    { icon: "🔥", title: "毎日の目標と連続日数", text: "1日10問に答えると、連続日数がのびます。1週間にボスを5体倒すと、連続記録を守る「おやすみ券」がもらえます。" },
+    { icon: "📝", title: "間違えたら復習", text: "間違えた問題は記録されます。メニューの「間違いの復習」で、もう一度挑戦しよう。正解すると、記録から外れます。" },
+    { icon: "🗺", title: "学習の道", text: "日本史・世界史・英語には「道」があります。ステージごとに勉強して、ステージボスを倒すと、次のステージが解放されます。" },
+    { icon: "🐾", title: "相棒と宝箱", text: "今日の目標・週間クエスト・ボス撃破で、宝箱がもらえます。相棒は育てると進化します。連れていける数は、自分のレベルで増えます。" }
   ];
 
   // ---------- 見たヒントの記録 ----------
@@ -30,33 +32,38 @@
   }
   function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) {} }
   var data = load();
+  if (!data.seen) data.seen = {};
   function markSeen(id) { data.seen[id] = 1; save(data); }
 
-  // すでにたくさん遊んでいる人には、ヒントを出さない
-  function isVeteran() {
+  // すでにたくさん遊んでいる人には、ヒントを出さない。判定は、いちどだけ（最初にヒントを出そうとしたとき）
+  //   true／false：判定できた　null：まだ判定できない
+  function checkVeteran() {
+    if (data.vet === true || data.vet === false) return data.vet;
     try {
       var s = window.gameApi.getSave();
-      return ((s.stats && s.stats.answered) || 0) >= 20 || (s.level || 1) >= 2;
-    } catch (e) { return false; }
+      data.vet = (((s.stats && s.stats.answered) || 0) >= 20) || ((s.level || 1) >= 2);
+      save(data);
+      return data.vet;
+    } catch (e) { return null; }
   }
 
-  function titleVisible() {
+  // ヒントを出してよい場面か（タイトル画面・メニュー・相棒の大きな画面が出ているあいだは待つ）
+  function busy() {
     var t = document.getElementById("title");
-    return !!(t && !t.hidden && !t.classList.contains("closing"));
+    if (t && !t.hidden && !t.classList.contains("closing")) return true;
+    try { if (menuOpen) return true; } catch (e) { /* script.js がなければ無視 */ }
+    return !!document.querySelector(".comp-ov");
   }
 
   // ---------- 見た目（このファイルだけで完結させる） ----------
   var css = document.createElement("style");
   css.textContent = [
-    ".tu-hint{position:fixed;left:50%;bottom:calc(88px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);",
+    ".tu-hint{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);",
     "z-index:35;max-width:min(88vw,420px);padding:12px 16px;border-radius:16px;background:#2a1b52;color:#f4f0ff;",
     "border:2px solid #ffcf3f;box-shadow:0 6px 24px #000a;font-size:15px;font-weight:700;line-height:1.5;",
     "opacity:0;transition:opacity .3s,transform .3s;cursor:pointer;}",
     ".tu-hint.show{opacity:1;transform:translate(-50%,0);}",
     ".tu-hint small{display:block;margin-top:4px;font-size:11px;font-weight:400;opacity:.7;}",
-    ".tu-help-btn{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:50;",
-    "width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(20,20,30,.85);",
-    "color:#fff;font-size:18px;cursor:pointer;}",
     ".tu-sheet{position:fixed;inset:0;z-index:110;display:flex;align-items:center;justify-content:center;padding:16px;background:#000a;}",
     ".tu-sheet[hidden]{display:none;}",
     ".tu-panel{width:100%;max-width:420px;background:#2a1b52;color:#f4f0ff;border-radius:20px;padding:22px 20px 16px;text-align:center;}",
@@ -83,11 +90,10 @@
     if (current || pumping || queue.length === 0) return;
     pumping = true;
     (function wait() {
-      if (titleVisible()) { setTimeout(wait, 500); return; }   // タイトル画面が出ている間は待つ
+      if (busy()) { setTimeout(wait, 600); return; }
       pumping = false;
       var id = queue.shift();
-      if (!id) return;
-      showBubble(id);
+      if (id) showBubble(id);
     })();
   }
 
@@ -118,12 +124,12 @@
   function show(id) {
     if (!HINTS[id] || data.seen[id]) return;
     if (current === id || queue.indexOf(id) >= 0) return;
-    if (isVeteran()) { markSeen(id); return; }   // たくさん遊んでいる人には出さない
+    if (checkVeteran() !== false) return;   // たくさん遊んでいる人（または、まだ判定できないとき）には出さない
     queue.push(id);
     pump();
   }
 
-  // ---------- ② ❓あそびかた ----------
+  // ---------- ② あそびかた ----------
   var sheet, iconEl, titleEl, textEl, dotsEl, prevBtn, nextBtn, index = 0;
 
   function buildSheet() {
@@ -177,13 +183,63 @@
   }
   function closeHelp() { if (sheet) sheet.hidden = true; }
 
-  var helpBtn = document.createElement("button");
-  helpBtn.type = "button";
-  helpBtn.className = "tu-help-btn";
-  helpBtn.textContent = "❓";
-  helpBtn.setAttribute("aria-label", "あそびかた");
-  helpBtn.addEventListener("click", openHelp);
-  document.body.appendChild(helpBtn);
+  // ---------- script.js の関数を、ひとまわり大きくする ----------
+  // スタートメニューの、いちばん下に「❓ あそびかた」を足す
+  try {
+    var baseRender = renderMenu;
+    renderMenu = function (view) {
+      baseRender(view);
+      try {
+        if (view && view !== "main") return;
+        var box = menu.firstChild;
+        if (!box) return;
+        var b = menuBtn("❓ あそびかた", "基本の遊び方を見る", openHelp);
+        b.style.textAlign = "center";
+        b.style.background = "rgba(255,255,255,.16)";
+        b.style.color = "#fff";
+        box.appendChild(b);
+        fitMenu(box);
+      } catch (e) { /* 無視 */ }
+    };
+  } catch (e) { /* script.js がなければ、何もしない */ }
+
+  // メニューを閉じて、勉強が始まったとき
+  try {
+    var baseClose = closeMenu;
+    closeMenu = function () {
+      baseClose();
+      show("firstQuestion");
+    };
+  } catch (e) { /* 無視 */ }
+
+  // 間違えたとき
+  try {
+    var baseNote = noteMistake;
+    noteMistake = function (q, sec, result) {
+      baseNote(q, sec, result);
+      show("firstWrong");
+    };
+  } catch (e) { /* 無視 */ }
+
+  // ボス戦・ステージボスが始まったとき
+  try {
+    var baseBegin = beginTest;
+    beginTest = function (list, kind, title, icon, retry) {
+      baseBegin(list, kind, title, icon, retry);
+      if (kind === "boss" || kind === "stage") show("firstBoss");
+    };
+  } catch (e) { /* 無視 */ }
+
+  // 宝箱のボタンが出ていて、最初の問題のヒントを見たあとなら、宝箱のヒントを出す
+  var chestTimer = setInterval(function () {
+    if (data.seen.firstChest || data.vet === true) { clearInterval(chestTimer); return; }
+    if (!data.seen.firstQuestion) return;
+    var chest = document.querySelector(".comp-chest");
+    if (chest && chest.style.display === "block") show("firstChest");
+  }, 1500);
+
+  // 起動時にすでに出ているスタートメニューにも、ボタンを足す
+  try { if (menuOpen && lastMenuView === "main") renderMenu("main"); } catch (e) { /* 無視 */ }
 
   // ---------- 外から使う入口 ----------
   window.Tutorial = {
@@ -191,14 +247,4 @@
     openHelp: openHelp,         // あそびかたを開く
     reset: function () { data = { seen: {} }; save(data); }   // ヒントを、もう一度見られるようにする（確認用）
   };
-
-  // 最初の問題が出たら、1つ目のヒントを出す（ゲーム側の変更は不要）
-  var timer = setInterval(function () {
-    if (data.seen.firstQuestion) { clearInterval(timer); return; }
-    var feed = document.getElementById("feed");
-    if (feed && feed.querySelector(".choice") && !titleVisible()) {
-      clearInterval(timer);
-      show("firstQuestion");
-    }
-  }, 700);
 })();
