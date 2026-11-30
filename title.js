@@ -10,7 +10,6 @@
 
   var closed = false;     // タイトル画面を閉じたか
   var decided = false;    // ログイン状態が分かったか
-  var wantEnter = false;  // 「Googleでログイン」を押したか（成功したらそのままゲームへ）
 
   function show(el, on) { el.hidden = !on; }
 
@@ -27,21 +26,22 @@
     show(bLogin, true); show(bGuest, true); show(bStart, false);
   }
 
-  function startMode(name) {
-    decided = true;
-    msg.textContent = name ? name + " さん、おかえりなさい" : "";
-    show(bLogin, false); show(bGuest, false); show(bStart, true);
-  }
+  // 前にログインしたことがある端末なら、タイトル画面は最初から出さない
+  // （cloud.js が保存している目印。ログアウトすると消える）
+  var seenLogin = false;
+  try { seenLogin = !!localStorage.getItem("swipeStudy.lastUid"); } catch (e) {}
+  if (seenLogin) screen.hidden = true;
 
   // cloud.js から呼ばれる
   window.titleUi = {
-    loggedIn: function (name) {
-      if (closed) return;
-      if (wantEnter) hide(); else startMode(name);
+    loggedIn: function () {
+      decided = true;
+      hide();                       // ログイン済みなら、タイトルは出さずにゲームへ
     },
     loggedOut: function () {
       if (closed) return;
-      wantEnter = false;
+      screen.hidden = false;        // ログインが切れていたら、タイトル画面を出す
+      screen.classList.remove("closing");
       loginMode();
     },
     unconfigured: function () {
@@ -50,8 +50,8 @@
       msg.textContent = "";
       show(bLogin, false); show(bGuest, false); show(bStart, true);
     },
-    wantEnter: function () { wantEnter = true; },
-    cancelEnter: function () { wantEnter = false; }
+    wantEnter: function () {},
+    cancelEnter: function () {}
   };
 
   bStart.addEventListener("click", hide);
@@ -59,7 +59,7 @@
 
   // ネットが遅くてログイン状態が分からなくても、ゲームは始められるようにする
   setTimeout(function () {
-    if (!decided && !closed) {
+    if (!decided && !closed && !screen.hidden) {
       msg.textContent = "接続に時間がかかっています";
       show(bGuest, true);
     }
