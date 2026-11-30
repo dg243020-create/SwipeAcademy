@@ -1,5 +1,5 @@
 // cloud.js — SwipeStudy のログイン＆セーブデータ同期（Firebase）
-// index.html に <script type="module" src="cloud.js"></script> を追加して使います。
+// index.html に <script type="module" src="cloud.js"></script> を追加して使います
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut
