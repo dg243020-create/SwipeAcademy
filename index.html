@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1a1033">
   <title>SwipeStudy</title>
   <link rel="stylesheet" href="style.css">
-</head>
+  <link rel="stylesheet" href="title.css">
   <script>
 window.addEventListener("error", function(e){
   var d = document.createElement("div");
@@ -21,7 +21,20 @@ window.addEventListener("unhandledrejection", function(e){
   (document.body || document.documentElement).appendChild(d);
 });
 </script>
+</head>
 <body>
+  <!-- タイトル画面（最初に表示される） -->
+  <div id="title" class="title-screen">
+    <img src="asset/Swipe.png" class="title-logo" alt="SwipeStudy">
+    <div class="title-actions">
+      <p id="titleMsg" class="title-msg">読み込み中…</p>
+      <button id="titleLogin" class="title-btn" type="button" hidden>Googleでログイン</button>
+      <button id="titleStart" class="title-btn" type="button" hidden>▶ はじめる</button>
+      <button id="titleGuest" class="title-btn sub" type="button" hidden>ログインせずに始める</button>
+    </div>
+  </div>
+  <script src="title.js"></script>
+
   <header id="hud">
     <div class="hud-row">
       <div class="player">
@@ -55,7 +68,6 @@ window.addEventListener("unhandledrejection", function(e){
   <div id="fx" aria-hidden="true"></div>
   <div id="toast" role="status"></div>
 
-  
   <script src="questions.js"></script>
   <script src="questions_en_sort_univ.js"></script>
   <script src="questions_english.js"></script>
