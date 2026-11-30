@@ -121,8 +121,10 @@ setStatus("☁ ログイン");
 
 function toastMsg(msg) {
   // ゲーム側のtoast関数があれば使う（なければ何もしない）
-const T = window.titleUi || { loggedIn() {}, loggedOut() {}, unconfigured() {}, wantEnter() {}, cancelEnter() {} };
+  try { if (typeof toast === "function") toast(msg); } catch (e) { /* 無視 */ }
 }
+
+const T = window.titleUi || { loggedIn() {}, loggedOut() {}, unconfigured() {}, wantEnter() {}, cancelEnter() {} };
 
 // ---------- ユーティリティ ----------
 function pick(s) {
@@ -267,7 +269,8 @@ if (!configured) {
 
   onAuthStateChanged(auth, (u) => {
     user = u;
-    if (u) { firstSync(); } else { ready = false; setStatus("☁ ログイン"); }
+    if (u) { firstSync(); T.loggedIn(shortName()); }
+    else { ready = false; setStatus("☁ ログイン"); T.loggedOut(); }
   });
 
   btn.addEventListener("click", async () => {
