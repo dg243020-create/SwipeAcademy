@@ -121,7 +121,7 @@ setStatus("☁ ログイン");
 
 function toastMsg(msg) {
   // ゲーム側のtoast関数があれば使う（なければ何もしない）
-  try { if (typeof toast === "function") toast(msg); } catch (e) { /* 無視 */ }
+const T = window.titleUi || { loggedIn() {}, loggedOut() {}, unconfigured() {}, wantEnter() {}, cancelEnter() {} };
 }
 
 // ---------- ユーティリティ ----------
@@ -138,6 +138,7 @@ if (!configured) {
     alert("cloud.js の firebaseConfig に、Firebaseの設定値を入れてください。");
   });
   setStatus("☁ 未設定");
+  T.unconfigured();
 } else {
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
@@ -302,6 +303,22 @@ if (!configured) {
       }
     }
   });
+
+  
+  // タイトル画面の「Googleでログイン」ボタン
+  document.getElementById("titleLogin").addEventListener("click", async () => {
+    T.wantEnter();
+    try {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+    } catch (e) {
+      T.cancelEnter();
+      console.error(e);
+      if (e && e.code !== "auth/popup-closed-by-user") {
+        alert("ログインできませんでした。\n" + (e.code || e.message));
+      }
+    }
+  });
+  
 
   // ---------- ランキング画面 ----------
   const overlay = document.createElement("div");
