@@ -186,16 +186,20 @@
   }
   function closeHelp() { if (sheet) sheet.hidden = true; }
 
-  // スタートメニューが画面からはみ出してスクロールが出るとき、全体を、ほんの少しだけ小さくする
-  // （大きい画面で、メニューを拡大しているときだけ。スマホなどの拡大していないメニューは、そのまま）
+  // スタートメニューが画面からはみ出して、スクロールが出るとき、全体を小さくして、スクロールなしで収める
+  // （小さくしすぎて読めなくならないように、MIN_Z より小さくはしない）
+  var MIN_Z = 0.65;
   function trimMenu(box) {
     try {
       if (menu.style.display === "none" || menu.firstChild !== box) return;
-      for (var i = 0; i < 20; i++) {
+      var cs = getComputedStyle(menu);
+      var pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+      for (var i = 0; i < 30; i++) {
         if (menu.scrollHeight <= menu.clientHeight + 1) break;     // はみ出していなければ、おしまい
         var z = parseFloat(box.style.zoom) || 1;
-        if (z <= 1) break;
-        box.style.zoom = Math.max(1, z * 0.98).toFixed(3);         // 2％ずつ小さくする
+        if (z <= MIN_Z) break;
+        var want = (menu.clientHeight - pad) / Math.max(1, menu.scrollHeight - pad);   // 収めるのに必要な倍率（1より小さい）
+        box.style.zoom = Math.max(MIN_Z, z * Math.min(0.98, want)).toFixed(3);
       }
       menu.scrollTop = 0;
     } catch (e) { /* 無視 */ }
