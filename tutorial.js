@@ -186,6 +186,21 @@
   }
   function closeHelp() { if (sheet) sheet.hidden = true; }
 
+  // スタートメニューが画面からはみ出してスクロールが出るとき、全体を、ほんの少しだけ小さくする
+  // （大きい画面で、メニューを拡大しているときだけ。スマホなどの拡大していないメニューは、そのまま）
+  function trimMenu(box) {
+    try {
+      if (menu.style.display === "none" || menu.firstChild !== box) return;
+      for (var i = 0; i < 20; i++) {
+        if (menu.scrollHeight <= menu.clientHeight + 1) break;     // はみ出していなければ、おしまい
+        var z = parseFloat(box.style.zoom) || 1;
+        if (z <= 1) break;
+        box.style.zoom = Math.max(1, z * 0.98).toFixed(3);         // 2％ずつ小さくする
+      }
+      menu.scrollTop = 0;
+    } catch (e) { /* 無視 */ }
+  }
+
   // ---------- script.js の関数を、ひとまわり大きくする ----------
   // スタートメニューの、いちばん下に「❓ あそびかた」を足す
   try {
@@ -209,6 +224,8 @@
         c.style.color = "#fff";
         box.appendChild(c);
         fitMenu(box);
+        trimMenu(box);                                   // はみ出していたら、ほんの少し小さくする
+        setTimeout(function () { trimMenu(box); }, 300); // 画像などの読み込みのあとにも、もう一度
       } catch (e) { /* 無視 */ }
     };
   } catch (e) { /* script.js がなければ、何もしない */ }
