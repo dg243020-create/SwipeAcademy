@@ -135,6 +135,27 @@ function pick(s) {
 // 進み具合の比較（レベル → 経験値の順）
 function score(s) { return (s.level || 1) * 1e6 + (s.xp || 0); }
 
+// ランキングに出す名前を、本人にたずねる（12文字まで。やめたら null を返す）
+function askNickname(first, current) {
+  const msg = first
+    ? "ランキングに表示する名前を決めてください（12文字まで）\n※ほかのログイン中の人にも見えます。本名でなくてもOKです"
+    : "ランキングに表示する名前（12文字まで）\n※ほかのログイン中の人にも見えます";
+  let def = current || "";
+  for (let i = 0; i < 3; i++) {
+    const v = prompt(msg, def);
+    if (v === null) return null;
+    const nm = v.trim().slice(0, 12);
+    if (!nm) { def = ""; continue; }                       // 空の名前は使えない
+    if (nm.indexOf("@") >= 0) {                            // メールアドレスを、うっかり載せないように
+      alert("メールアドレスのような名前は使えません。別の名前にしてください");
+      def = "";
+      continue;
+    }
+    return nm;
+  }
+  return null;
+}
+
 if (!configured) {
   btn.addEventListener("click", () => {
     alert("cloud.js の firebaseConfig に、Firebaseの設定値を入れてください。");
@@ -153,13 +174,15 @@ if (!configured) {
   const ref = () => doc(db, "users", user.uid);
 
   // ---------- ランキング用のデータ（みんなに見える） ----------
-  let nickname = null;   // ランキングに出す名前（未設定なら Googleの名前の最初の部分）
+  let nickname = null;   // ランキングに出す名前。本人が決めるまでは null（null のあいだは、ランキングに載らない）
   let lastLb = "";       // 前回書き込んだ内容（変化がなければ、書き込まない）
   async function pushBoard() {
+    if (!nickname) return;                                 // 名前を決めていない人は、ランキングに載せない
     try {
       const g = window.gameApi.getSave();
       const data = {
-        name: nickname || shortName(),
+        name: nickname,
+        nameSet: true,                         // 本人が決めた名前であるしるし
         level: g.level || 1,
         xp: g.xp || 0,
         levelScore: (g.level || 1) * 1e6 + (g.xp || 0),   // レベル → 経験値の順に並べるための値
@@ -193,7 +216,7 @@ if (!configured) {
     clearTimeout(timer);
     timer = setTimeout(push, 1500);
   }
-  function shortName() {
+  function shortName() {      // ボタンに出す名前（自分の画面だけ。ランキングには使わない）
     return (user.displayName || user.email || "ログイン中").split(" ")[0];
   }
 
@@ -209,9 +232,16 @@ if (!configured) {
     setStatus("☁ 同期中…");
     try {
       const snap = await getDoc(ref());
+      nickname = null;
       try {
         const lb = await getDoc(doc(db, "leaderboard", user.uid));
-        nickname = (lb.exists() && lb.data().name) ? lb.data().name : null;
+        const d = lb.exists() ? lb.data() : null;
+        if (d && d.nameSet && d.name) {
+          nickname = d.name;                               // 本人が決めた名前
+        } else if (d) {
+          // 前の版で、Googleの名前が自動で入っている → 名前を伏せる（ランキングを開いたときに、あらためて決める）
+          await setDoc(doc(db, "leaderboard", user.uid), { name: "名無し", nameSet: false }, { merge: true });
+        }
       } catch (e) { nickname = null; }
       lastLb = "";
       const local = window.gameApi.getSave();
@@ -283,11 +313,8 @@ if (!configured) {
         try { localStorage.removeItem(LOCAL_KEY); localStorage.removeItem(LAST_UID_KEY); } catch (e) {}
         location.reload();                              // 端末側はまっさらに戻す
       } else if (choice === "3") {
-        const v = prompt("ランキングに表示する名前（12文字まで）\n※ほかのログイン中の人にも見えます", nickname || shortName());
-        if (v !== null) {
-          const nm = v.trim().slice(0, 12);
-          if (nm) { nickname = nm; lastLb = ""; clearTimeout(timer); await push(); toastMsg("🏆 表示名を変更しました"); }
-        }
+        const nm = askNickname(!nickname, nickname);
+        if (nm) { nickname = nm; lastLb = ""; clearTimeout(timer); await push(); toastMsg("🏆 表示名を変更しました"); }
       } else if (choice === "2") {
         if (confirm("このアカウントのレベルや記録を、すべて消してレベル1に戻します。よろしいですか？")) {
           window.gameApi.applySave(FRESH);
@@ -307,7 +334,6 @@ if (!configured) {
     }
   });
 
-  
   // タイトル画面の「Googleでログイン」ボタン
   document.getElementById("titleLogin").addEventListener("click", async () => {
     T.wantEnter();
@@ -321,7 +347,6 @@ if (!configured) {
       }
     }
   });
-  
 
   // ---------- ランキング画面 ----------
   const overlay = document.createElement("div");
@@ -417,8 +442,15 @@ if (!configured) {
     }
   }
 
-  function openRanking() {
+  async function openRanking() {
     if (!user) { alert("ランキングを見るには、ログインが必要です。"); return; }
+    if (!ready) { toastMsg("☁ 同期中です。少し待ってから、もう一度開いてください"); return; }
+    if (!nickname) {                                      // はじめてランキングを見るとき：名前を決める
+      const nm = askNickname(true, "");
+      if (!nm) { toastMsg("名前を決めると、ランキングが見られます"); return; }
+      nickname = nm;
+      lastLb = "";
+    }
     overlay.style.display = "flex";
     loadRanking(TABS[0]);
   }
