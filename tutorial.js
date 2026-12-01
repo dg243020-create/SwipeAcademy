@@ -8,6 +8,9 @@
 
   var KEY = "swipeStudy.tutorial.v1";   // 見たヒントの記録（この端末のlocalStorage）
 
+  // お問い合わせフォーム（Googleフォーム）。変えたいときは、ここだけ書き換える
+  var FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeqd47QMUIppEpkzOb98sSaHo0hKu8_5fhKM155aPszuV0alA/viewform?usp=dialog";
+
   // ---------- ヒントの文章（ここを書き換えればOK） ----------
   var HINTS = {
     firstQuestion: "選んで答えよう。答えたら、上にスワイプで次の問題へ ☝️",
@@ -198,6 +201,13 @@
         b.style.background = "rgba(255,255,255,.16)";
         b.style.color = "#fff";
         box.appendChild(b);
+        var c = menuBtn("✉ お問い合わせ", "質問・不具合・ご意見はこちら", function () {
+          window.open(FORM_URL, "_blank", "noopener");
+        });
+        c.style.textAlign = "center";
+        c.style.background = "rgba(255,255,255,.16)";
+        c.style.color = "#fff";
+        box.appendChild(c);
         fitMenu(box);
       } catch (e) { /* 無視 */ }
     };
