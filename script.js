@@ -1926,7 +1926,7 @@ function renderMenu(view) {
   if (view === "main") {
     const hd = el("div");
     hd.style.cssText = "display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:2px 12px;";
-    hd.appendChild(el("div", "mn-title", "📚 SwipeStudy"));
+    hd.appendChild(el("div", "mn-title", "📚 SwipeAcademy"));
     const info = el("div", "mn-info", `Lv.${state.level}　今日 ${state.bossesToday}/${BOSSES_PER_DAY}体　記録 ${state.studied.length}問`);
     info.style.cssText = "font-size:13px;opacity:.85;";
     hd.appendChild(info);
