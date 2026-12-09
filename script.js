@@ -1930,7 +1930,7 @@ function renderMenu(view) {
 logo.src = "asset/Swipe.PNG";          // タイトル画面と同じ、実際のファイル名（大文字・小文字も同じに）
 logo.alt = "SwipeAcademy";
 logo.className = "mn-title";           // 画面が低いときは、今までの見出しと同じく隠れる
-logo.style.cssText = "height:108px;width:auto;max-width:80%;object-fit:contain;";
+logo.style.cssText = "height:120px;width:auto;max-width:80%;object-fit:contain;";
 logo.onerror = () => { logo.replaceWith(el("div", "mn-title", "📚 SwipeAcademy")); };   // 画像が読めなかったら、文字に戻す
 hd.appendChild(logo);
     const info = el("div", "mn-info", `Lv.${state.level}　今日 ${state.bossesToday}/${BOSSES_PER_DAY}体　記録 ${state.studied.length}問`);
